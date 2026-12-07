@@ -1526,5 +1526,65 @@ window.addEventListener("load",function(){ scanAll(); setTimeout(scanAll,1500); 
 })();
 </script>
 
+
+<style id="dp-door-style">
+.dp-doors{max-width:520px;margin:16px auto;background:linear-gradient(160deg,#2A2560,#221E52);border:1px solid rgba(183,156,255,.35);border-radius:22px;padding:24px;color:#EDEAFB;text-align:left}
+.dp-doors h3{font-size:20px;margin:0 0 4px}.dp-doors p{font-size:15px;color:#B7B0DE;margin:0 0 16px}
+.dp-door-row{display:flex;gap:8px;flex-wrap:wrap}
+.dp-door{flex:1;min-width:120px;border:1.5px solid rgba(183,156,255,.45);background:transparent;color:#EDEAFB;border-radius:16px;padding:16px 12px;font:inherit;font-weight:800;cursor:pointer;min-height:56px}
+.dp-door[aria-pressed="true"]{background:#F2C14E;color:#241B02;border-color:#F2C14E}
+.dp-door small{display:block;font-weight:600;font-size:13px;opacity:.85;margin-top:4px}
+.dp-door-status{font-size:14px;color:#B7B0DE;margin-top:12px;min-height:1.4em}
+.dream-card [data-door-first="1"]{outline:2px solid rgba(242,193,78,.65);outline-offset:4px;border-radius:12px}
+</style>
+<section class="dp-doors" id="dpDoors" aria-label="Draft a dream door">
+<h3>Draft-a-Dream Door</h3>
+<p>Your dream is decoded above. Pick a door and that lens becomes the foreground of the Dream Card — the same decode, re-presented leading with that lens. No new interpretation is added.</p>
+<div class="dp-door-row" role="group" aria-label="Choose a lens">
+<button type="button" class="dp-door" data-dp-door="symbol" aria-pressed="false">Symbol<small>Symbol breakdown first</small></button>
+<button type="button" class="dp-door" data-dp-door="feeling" aria-pressed="false">Feeling<small>Emotion map first</small></button>
+<button type="button" class="dp-door" data-dp-door="place" aria-pressed="false">Place<small>Place / setting first</small></button>
+</div>
+<p class="dp-door-status" id="dpDoorStatus" role="status">No door chosen yet — the Dream Card keeps its usual order.</p>
+</section>
+<script id="dp-door-script">
+(function(){
+"use strict";
+var KEY="dreampost.door.v1";
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||"null");return (v&&v.door)?String(v.door):"";}catch(e){return"";}}
+function save(d){try{localStorage.setItem(KEY,JSON.stringify({door:d,updated:new Date().toISOString()}));}catch(e){}}
+var card=document.querySelector(".dream-card");
+var panel=document.getElementById("dpDoors");
+if(panel&&card&&card.parentNode){card.parentNode.insertBefore(panel,card.nextSibling);}
+function blockFor(door){
+ if(!card)return null;
+ if(door==="symbol")return card.querySelector(".dc-callback");
+ if(door==="feeling")return card.querySelector(".dc-meaning");
+ if(door==="place")return card.querySelector(".painting");
+ return null;
+}
+var LABELS={symbol:"Symbol — symbol breakdown first",feeling:"Feeling — emotion map first",place:"Place — place / setting first"};
+function apply(door,announce){
+ if(!card)return false;
+ card.querySelectorAll("[data-door-first]").forEach(function(el){el.removeAttribute("data-door-first");});
+ document.querySelectorAll("[data-dp-door]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-dp-door")===door?"true":"false");});
+ var blk=blockFor(door); if(!blk)return false;
+ blk.setAttribute("data-door-first","1");
+ /* Foreground: move the chosen lens block to lead the report, right after the dream quote. */
+ var quote=card.querySelector(".dc-dream");
+ if(quote&&quote.nextSibling!==blk){card.insertBefore(blk,quote.nextSibling);}
+ card.setAttribute("data-dp-door",door);
+ var dio=document.getElementById("bvDiorama"); if(dio)dio.setAttribute("data-dp-door-foreground",door);
+ var cap=document.getElementById("bvDioramaCaption"); if(cap&&blk){/* foreground caption reuses existing block text only */}
+ var st=document.getElementById("dpDoorStatus"); if(st)st.textContent="Foreground lens: "+LABELS[door]+". The Dream Card above now leads with that section, using its existing decode text.";
+ if(announce!==false)save(door);
+ return true;
+}
+document.querySelectorAll("[data-dp-door]").forEach(function(b){b.addEventListener("click",function(){apply(b.getAttribute("data-dp-door"));});});
+var saved=load(); if(saved&&LABELS[saved])apply(saved,false);
+window.__dpDoor={key:KEY,get:function(){return load();},apply:apply};
+})();
+</script>
+
 </body>
 </html>
