@@ -1783,5 +1783,127 @@ window.__dec10dreampost={key:KEY,render:render,shapesFor:shapesFor,marker:"dec10
 </script>
 <!-- /DEC10 dreampost -->
 
+<!-- DEC12 dreampost: Guided Light Thread (additive only). Idea #4.
+     A thin light thread is drawn across the REAL morning decode — the
+     Dream Card (.dream-card) — routing from the dream's first image
+     (.dc-dream / .painting) through its symbol/section elements
+     (.dc-callback, each .dc-meaning) to its closing line (.dc-line),
+     in reading order. As the reader scrolls, the thread's glow
+     progresses along the path and the nearest UNVISITED section is
+     highlighted as the next one the thread will touch — so scroll
+     position genuinely re-orders the emphasis. Presentational layer
+     only: decode logic, text and meters are untouched, dpShow/dpLines
+     are NOT altered, and this view-only feature writes NO storage key.
+     Reduced motion (media query or the app's own dp-c-motion comfort
+     setting) removes every transition/animation. -->
+<style id="dec12-style-dreampost">
+.dream-card.dp12-threaded{position:relative}
+.dp12-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.dp12-base{fill:none;stroke:rgba(183,156,255,.38);stroke-width:2}
+.dp12-glow{fill:none;stroke:#F2C14E;stroke-width:2.5;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(242,193,78,.9));transition:stroke-dashoffset .35s linear}
+.dp12-dot{fill:#1B1845;stroke:rgba(183,156,255,.75);stroke-width:2}
+.dp12-dot.dp12-lit{fill:#F2C14E;stroke:#F2C14E}
+.dream-card .dp12-next{outline:2px solid rgba(242,193,78,.9);outline-offset:4px;border-radius:10px;box-shadow:0 0 18px rgba(242,193,78,.35)}
+.dp12-caption{max-width:520px;margin:10px auto 0;text-align:center;font-size:.9rem;color:var(--faint,#8E86C4)}
+@media (prefers-reduced-motion: reduce){.dp12-glow{transition:none!important}.dream-card .dp12-next{box-shadow:none}}
+html.dp-c-motion .dp12-glow{transition:none!important}
+html.dp-c-motion .dream-card .dp12-next{box-shadow:none}
+</style>
+<script id="dec12-script-dreampost">
+(function(){
+"use strict";
+if(window.__dec12dreampost) return;
+var card=document.querySelector(".dream-card"); if(!card) return;
+var SEL=".dc-dream, .painting, .dc-callback, .dc-meaning, .dc-line";
+function anchors(){ return Array.prototype.slice.call(card.querySelectorAll(SEL)); }
+function reducedMotion(){
+  if(document.documentElement.classList.contains("dp-c-motion")) return true;
+  try{ return !!window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){ return false; }
+}
+card.classList.add("dp12-threaded");
+var NS="http://www.w3.org/2000/svg";
+var svg=document.createElementNS(NS,"svg");
+svg.setAttribute("class","dp12-svg"); svg.id="dp12ThreadSvg"; svg.setAttribute("aria-hidden","true");
+var base=document.createElementNS(NS,"path"); base.setAttribute("class","dp12-base"); base.setAttribute("pathLength","100");
+var glow=document.createElementNS(NS,"path"); glow.setAttribute("class","dp12-glow"); glow.setAttribute("pathLength","100");
+glow.style.strokeDasharray="100"; glow.style.strokeDashoffset="100";
+svg.appendChild(base); svg.appendChild(glow);
+card.appendChild(svg);
+var caption=document.createElement("p");
+caption.className="dp12-caption"; caption.id="dp12Caption";
+caption.textContent="\u2726 A light thread runs through this decode \u2014 scroll, and it finds each symbol in turn. \u2726";
+if(card.parentNode) card.parentNode.insertBefore(caption,card.nextSibling);
+var pts=[], dots=[], lastProgress=0, nextEl=null, rafPending=false;
+function smoothPath(p){
+  if(!p.length) return "";
+  if(p.length===1) return "M"+p[0].x+" "+p[0].y;
+  var d="M"+p[0].x+" "+p[0].y;
+  for(var i=1;i<p.length-1;i++){
+    var mx=(p[i].x+p[i+1].x)/2, my=(p[i].y+p[i+1].y)/2;
+    d+=" Q"+p[i].x+" "+p[i].y+" "+mx.toFixed(1)+" "+my.toFixed(1);
+  }
+  var last=p[p.length-1];
+  d+=" L"+last.x+" "+last.y;
+  return d;
+}
+function build(){
+  var els=anchors(); if(!els.length) return;
+  var cr=card.getBoundingClientRect();
+  svg.setAttribute("viewBox","0 0 "+Math.max(1,Math.round(cr.width))+" "+Math.max(1,Math.round(cr.height)));
+  pts=els.map(function(el){
+    var r=el.getBoundingClientRect();
+    return { el:el, x:12, y:(r.top-cr.top)+r.height/2 };
+  });
+  var d=smoothPath(pts);
+  base.setAttribute("d",d); glow.setAttribute("d",d);
+  dots.forEach(function(c){ if(c.parentNode) c.parentNode.removeChild(c); });
+  dots=pts.map(function(p){
+    var c=document.createElementNS(NS,"circle");
+    c.setAttribute("class","dp12-dot"); c.setAttribute("cx",p.x); c.setAttribute("cy",p.y.toFixed(1)); c.setAttribute("r","5");
+    svg.appendChild(c); return c;
+  });
+  refresh();
+}
+function refresh(){
+  rafPending=false;
+  if(!pts.length) return;
+  var vc=(window.innerHeight||600)*0.5;
+  var cr=card.getBoundingClientRect();
+  var centers=pts.map(function(p){ return cr.top+p.y; });
+  var first=centers[0], last=centers[centers.length-1];
+  var prog;
+  if(last<=first) prog=(vc>=last)?1:0;
+  else prog=(vc-first)/(last-first);
+  prog=Math.max(0,Math.min(1,prog));
+  lastProgress=prog;
+  glow.style.transition=reducedMotion()?"none":"";
+  glow.style.strokeDashoffset=String(100*(1-prog));
+  nextEl=null;
+  pts.forEach(function(p,i){
+    var visited=centers[i]<=vc+4;
+    if(dots[i]) dots[i].classList.toggle("dp12-lit",visited);
+    p.el.classList.remove("dp12-next");
+    if(!visited&&!nextEl) nextEl=p.el;
+  });
+  if(nextEl) nextEl.classList.add("dp12-next");
+  svg.setAttribute("data-dp12-progress",prog.toFixed(3));
+}
+function onScroll(){ if(!rafPending){ rafPending=true; if(window.requestAnimationFrame) requestAnimationFrame(refresh); else refresh(); } }
+window.addEventListener("scroll",onScroll,{passive:true});
+window.addEventListener("resize",function(){ build(); onScroll(); });
+window.addEventListener("load",function(){ build(); });
+var moTimer=null;
+if(typeof MutationObserver!=="undefined"){
+  new MutationObserver(function(){
+    if(moTimer) return;
+    moTimer=setTimeout(function(){ moTimer=null; build(); },150);
+  }).observe(card,{childList:true,subtree:true});
+}
+build();
+window.__dec12dreampost={marker:"dec12-light-thread",anchors:function(){ return anchors().map(function(el){ return el.className; }); },progress:function(){ return lastProgress; },next:function(){ return nextEl?nextEl.className:null; },rebuild:build};
+})();
+</script>
+<!-- /DEC12 dreampost -->
+
 </body>
 </html>
